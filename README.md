@@ -2,13 +2,14 @@
 
 # DVWA Automated Lab Security Scanner
 
-A Python CLI wrapper that orchestrates `nmap`, `nikto`, and `sqlmap` for authorized local security testing and remediation validation against Damn Vulnerable Web Application (DVWA) lab environments.
+A Python CLI wrapper that orchestrates runtime scanning (`nmap`, `nikto`, `sqlmap`) alongside shift-left DevSecOps checks (`trivy` container CVE scanning and `gitleaks` secrets detection) for authorized local security testing and remediation validation against Damn Vulnerable Web Application (DVWA) lab environments.
 
 ## Prerequisites
 - Python 3.9+
 - `nmap`
 - `nikto` (or containerized Nikto)
 - `sqlmap`
+- `trivy` and `gitleaks` (local CLI binaries or containerized via `podman`)
 
 ## Usage
 
@@ -19,7 +20,14 @@ python3 scanner.py -t 127.0.0.1 -p 4280
 
 ### Authenticated Assessment (Including SQLMap)
 ```bash
-python3 scanner.py -t 127.0.0.1 -p 4280 -c "PHPSESSID=your_session_id; security=low" --sqlmap-path ~/tools/sqlmap/sqlmap.py
+python3 scanner.py -t 127.0.0.1 -p 4280 -c "PHPSESSID=your_session_id; security=low" --sqlmap-path ~/.local/bin/sqlmap
+```
+
+### Full Runtime + Shift-Left DevSecOps Audit (Trivy + Gitleaks)
+```bash
+python3 scanner.py -t 127.0.0.1 -p 4280 \
+  --image ghcr.io/digininja/dvwa:latest \
+  --source-dir /path/to/extracted/dvwa_src
 ```
 
 ## Legal & Authorization Notice

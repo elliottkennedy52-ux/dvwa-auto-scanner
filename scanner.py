@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Automated Local Lab Security Scanner
-Wraps nmap, nikto, and sqlmap to perform reconnaissance and vulnerability checks
+Automated Local Lab Security Scanner (Runtime + Shift-Left DevSecOps)
+Wraps nmap, nikto, sqlmap, trivy, and gitleaks to perform runtime reconnaissance,
+vulnerability checks, container supply-chain CVE audits, and secrets scanning
 against authorized local targets (e.g., DVWA on localhost:4280).
 """
 
@@ -63,6 +64,16 @@ def main() -> None:
         default="sqlmap",
         help="Path to sqlmap executable or sqlmap.py script",
     )
+    parser.add_argument(
+        "--image",
+        default="",
+        help="Container image to audit for OS/library CVEs via Trivy (e.g., 'ghcr.io/digininja/dvwa:latest')",
+    )
+    parser.add_argument(
+        "--source-dir",
+        default="",
+        help="Local source directory to scan for hardcoded secrets via Gitleaks",
+    )
     args = parser.parse_args()
 
     reports_dir = Path("reports")
@@ -114,6 +125,41 @@ def main() -> None:
             print(f"[-] Skipping sqlmap ({args.sqlmap_path} not found).")
     else:
         print("[-] Skipping sqlmap (no --cookie provided).")
+
+    # 4. Container Supply-Chain & OS/Dependency CVE Audit (Trivy)
+    if args.image:
+        if check_tool("trivy"):
+            run_command(
+                ["trivy", "image", "--severity", "HIGH,CRITICAL", args.image],
+                report_file,
+            )
+        elif check_tool("podman"):
+            run_command(
+                ["podman", "run", "--rm", "docker.io/aquasec/trivy:latest", "image", "--severity", "HIGH,CRITICAL", args.image],
+                report_file,
+            )
+        else:
+            print("[-] Skipping trivy (neither trivy nor podman found in PATH).")
+    else:
+        print("[-] Skipping trivy (no --image provided).")
+
+    # 5. Source Code Secrets Detection Scan (Gitleaks)
+    if args.source_dir:
+        src_path = str(Path(args.source_dir).resolve())
+        if check_tool("gitleaks"):
+            run_command(
+                ["gitleaks", "detect", "--source", src_path, "--no-git", "-v"],
+                report_file,
+            )
+        elif check_tool("podman"):
+            run_command(
+                ["podman", "run", "--rm", "-v", f"{src_path}:/src:Z", "docker.io/zricethezav/gitleaks:latest", "detect", "--source=/src", "--no-git", "-v"],
+                report_file,
+            )
+        else:
+            print("[-] Skipping gitleaks (neither gitleaks nor podman found in PATH).")
+    else:
+        print("[-] Skipping gitleaks (no --source-dir provided).")
 
     print(f"\n[+] Scan complete. Full results saved to {report_file}")
 
